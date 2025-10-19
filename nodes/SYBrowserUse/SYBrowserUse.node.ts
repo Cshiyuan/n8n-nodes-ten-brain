@@ -10,18 +10,18 @@ import {
 } from 'n8n-workflow';
 
 /**
- * ShiYuanBrowserUse 节点类
+ * SYBrowserUse 节点类
  * 用于通过 AI 自动化浏览器交互，支持 Cloud API 和本地桥接两种连接方式
  *
- * ShiYuanBrowserUse Node Class
+ * SYBrowserUse Node Class
  * Used for automating browser interactions with AI, supports both Cloud API and Local Bridge connection methods
  */
-export class ShiYuanBrowserUse implements INodeType {
+export class SYBrowserUse implements INodeType {
 	// 节点描述配置
 	// Node description configuration
 	description: INodeTypeDescription = {
-		displayName: 'ShiYuanBrowserUse',
-		name: 'shiYuanBrowserUse',
+		displayName: 'SYBrowserUse',
+		name: 'syBrowserUse',
 		icon: 'file:../../icons/browseruse.svg',
 		group: ['transform'], // 节点分组 / Node group
 		version: 1,
