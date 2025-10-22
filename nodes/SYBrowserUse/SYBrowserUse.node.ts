@@ -5,9 +5,23 @@ import {
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
-	NodeApiError,
 	NodeOperationError,
 } from 'n8n-workflow';
+
+// 导入传输层和操作实现
+// Import transport layer and operations
+import { getConnectionConfig, validateConnection } from './transport';
+import {
+	executeRunTask,
+	executeGetTaskStatus,
+	executeStopTask,
+	executeGetTaskMedia,
+	executeGetTask,
+	executePauseTask,
+	executeResumeTask,
+	executeListTasks,
+	type OperationContext,
+} from './operations';
 
 /**
  * SYBrowserUse 节点类
@@ -22,7 +36,7 @@ export class SYBrowserUse implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'SYBrowserUse',
 		name: 'syBrowserUse',
-		icon: 'file:../../icons/browseruse.svg',
+		icon: 'file:../../icons/sybrowseruse.svg',
 		group: ['transform'], // 节点分组 / Node group
 		version: 1,
 		description: 'Automate browser interactions using AI',
@@ -253,288 +267,83 @@ export class SYBrowserUse implements INodeType {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
 
-		// 获取用户选择的操作和连接类型
-		// Get user selected operation and connection type
+		// 获取用户选择的操作
+		// Get user selected operation
 		const operation = this.getNodeParameter('operation', 0) as string;
-		const connectionType = this.getNodeParameter('connectionType', 0) as string;
 
-		// === 凭据验证和配置部分 ===
-		// === Credentials validation and configuration section ===
-		let credentials;
-		let baseUrl: string;
+		// 获取连接配置和凭据
+		// Get connection configuration and credentials
+		const { credentials, baseUrl, connectionType } = await getConnectionConfig(this);
 
-		// 根据连接类型获取和验证凭据
-		// Get and validate credentials based on connection type
-		if (connectionType === 'cloud') {
-			// Cloud API 模式：使用官方云服务
-			// Cloud API mode: Use official cloud service
-			credentials = await this.getCredentials('browserUseCloudApi');
+		// 验证连接
+		// Validate connection
+		await validateConnection(this, baseUrl, credentials, connectionType);
 
-			if (!credentials.apiKey) {
-				throw new NodeOperationError(
-					this.getNode(),
-					'API Key is required for Browser Use Cloud API',
-				);
-			}
+		// 构建操作上下文
+		// Build operation context
+		const config: OperationContext = {
+			baseUrl,
+			credentials,
+			connectionType,
+		};
 
-			baseUrl = 'https://api.browser-use.com/api/v1';
-		} else {
-			// 本地桥接模式：连接到本地运行的 Python 服务
-			// Local Bridge mode: Connect to locally running Python service
-			credentials = await this.getCredentials('browserUseLocalBridgeApi');
+		// 遍历所有输入项并执行相应操作
+		// Iterate through all input items and execute corresponding operations
+		for (let i = 0; i < items.length; i++) {
+			try {
+				let result: INodeExecutionData;
+				// 根据操作类型调用相应的执行方法
+				// Call the corresponding execution method based on operation type
+				switch (operation) {
+					case 'runTask':
+						result = await executeRunTask(this, i, config);
+						break;
 
-			if (!credentials.url) {
-				throw new NodeOperationError(
-					this.getNode(),
-					'URL is required for Browser Use Local Bridge',
-				);
-			}
+					case 'getTaskStatus':
+						result = await executeGetTaskStatus(this, i, config);
+						break;
 
-			baseUrl = credentials.url as string;
-			if (!baseUrl.endsWith('/api/v1')) {
-				baseUrl = `${baseUrl}/api/v1`.replace(/\/+/g, '/');
-			}
-			// 构建基础 URL，确保以 /api/v1 结尾
-			// Build base URL, ensure it ends with /api/v1
-		}
+					case 'stopTask':
+						result = await executeStopTask(this, i, config);
+						break;
 
-		// 验证连接：发送 ping 请求确认服务可用性
-		// Validate connection: Send ping request to confirm service availability
-		try {
-			await this.helpers.httpRequest({
-				method: 'GET',
-				url: `${baseUrl}/ping`,
-				headers: {
-					Authorization:
-						connectionType === 'cloud'
-							? `Bearer ${credentials.apiKey}`
-							: credentials.token
-								? `Bearer ${credentials.token}`
-								: undefined,
-				},
-				json: true,
-			});
-		} catch (error) {
-			const errorMessage =
-				connectionType === 'cloud'
-					? `Failed to connect to Browser Use Cloud API: ${error.message}`
-					: `Failed to connect to Browser Use Local Bridge at ${baseUrl}: ${error.message}`;
-			throw new NodeApiError(this.getNode(), error, { message: errorMessage });
-		}
+					case 'getTaskMedia':
+						result = await executeGetTaskMedia(this, i, config);
+						break;
 
-		// === 操作执行部分：遍历所有输入项并执行相应操作 ===
-		// === Operation execution section: Iterate through all input items and execute corresponding operations ===
-		try {
-			for (let i = 0; i < items.length; i++) {
-				try {
-					if (operation === 'runTask') {
-						// 操作 1: Run Task - 执行浏览器自动化任务
-						// Operation 1: Run Task - Execute browser automation task
-						const instructions = this.getNodeParameter('instructions', i) as string;
-						const saveBrowserData = this.getNodeParameter('saveBrowserData', i) as boolean;
+					case 'getTask':
+						result = await executeGetTask(this, i, config);
+						break;
 
-						// 调用 Browser Use API 创建并执行新的浏览器自动化任务
-						// Call Browser Use API to create and execute a new browser automation task
-						const response = await this.helpers.httpRequest({
-							method: 'POST',
-							url: `${baseUrl}/run-task`,
-							headers: {
-								Authorization:
-									connectionType === 'cloud'
-										? `Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-								'Content-Type': 'application/json',
-							},
-							body: {
-								task: instructions,
-								save_browser_data: saveBrowserData,
-							},
-							json: true,
+					case 'pauseTask':
+						result = await executePauseTask(this, i, config);
+						break;
+
+					case 'resumeTask':
+						result = await executeResumeTask(this, i, config);
+						break;
+
+					case 'listTasks':
+						result = await executeListTasks(this, i, config);
+						break;
+
+					default:
+						throw new NodeOperationError(this.getNode(), `Unknown operation: ${operation}`, {
+							itemIndex: i,
 						});
-
-						returnData.push({
-							json: response,
-						});
-					} else if (operation === 'getTaskStatus') {
-						const taskId = this.getNodeParameter('taskId', i) as string;
-
-						const response = await this.helpers.httpRequest({
-							method: 'GET',
-							url: `${baseUrl}/task/${taskId}/status`,
-							headers: {
-								Authorization:
-									connectionType === 'cloud'
-										? `Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-							},
-							json: true,
-						});
-
-						returnData.push({
-							json: response,
-							// 操作 3: Stop Task - 停止正在执行的任务
-							// Operation 3: Stop Task - Stop a running task
-						});
-					} else if (operation === 'stopTask') {
-						const taskId = this.getNodeParameter('taskId', i) as string;
-
-						const response = await this.helpers.httpRequest({
-							method: 'PUT',
-							url: `${baseUrl}/stop-task/${taskId}`,
-							headers: {
-								Authorization:
-									connectionType === 'cloud'
-										? `Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-							},
-							json: true,
-						});
-
-						returnData.push({
-							json: response,
-						});
-						// 操作 4: Get Task Media - 获取任务生成的媒体文件（截图/视频/PDF）
-						// Operation 4: Get Task Media - Get media files generated by the task (screenshot/video/PDF)
-					} else if (operation === 'getTaskMedia') {
-						const taskId = this.getNodeParameter('taskId', i) as string;
-						const mediaType = this.getNodeParameter('mediaType', i) as string;
-
-						const response = await this.helpers.httpRequest({
-							method: 'GET',
-							url: `${baseUrl}/task/${taskId}/media?type=${mediaType}`,
-							headers: {
-								Authorization:
-									connectionType === 'cloud'
-										? `Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-							},
-							json: true,
-						});
-
-						returnData.push({
-							json: response,
-						});
-					} else if (operation === 'getTask') {
-						const taskId = this.getNodeParameter('taskId', i) as string;
-						// 操作 5: Get Task - 获取任务的完整信息
-						// Operation 5: Get Task - Get complete task information
-
-						const response = await this.helpers.httpRequest({
-							method: 'GET',
-							url: `${baseUrl}/task/${taskId}`,
-							headers: {
-								Authorization:
-									connectionType === 'cloud'
-										? `Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-							},
-							json: true,
-						});
-
-						returnData.push({
-							json: response,
-						});
-					} else if (operation === 'pauseTask') {
-						const taskId = this.getNodeParameter('taskId', i) as string;
-
-						// 操作 6: Pause Task - 暂停正在执行的任务
-						// Operation 6: Pause Task - Pause a running task
-						const response = await this.helpers.httpRequest({
-							method: 'PUT',
-							url: `${baseUrl}/pause-task/${taskId}`,
-							headers: {
-								Authorization:
-									connectionType === 'cloud'
-										? `Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-							},
-							json: true,
-						});
-
-						returnData.push({
-							json: response,
-						});
-					} else if (operation === 'resumeTask') {
-						const taskId = this.getNodeParameter('taskId', i) as string;
-
-						const response = await this.helpers.httpRequest({
-							// 操作 7: Resume Task - 恢复已暂停的任务
-							// Operation 7: Resume Task - Resume a paused task
-							method: 'PUT',
-							url: `${baseUrl}/resume-task/${taskId}`,
-							headers: {
-								Authorization:
-									connectionType === 'cloud'
-										? `Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-							},
-							json: true,
-						});
-
-						returnData.push({
-							json: response,
-						});
-					} else if (operation === 'listTasks') {
-						const limit = this.getNodeParameter('limit', i) as number;
-
-						// Build query parameters
-						// 错误处理：如果启用了"失败时继续"，则记录错误并继续处理下一项
-						// Error handling: If "continue on fail" is enabled, log the error and continue with next item
-						const queryString = `limit=${limit}`;
-						// 操作 8: List Tasks - 获取任务列表
-						// Operation 8: List Tasks - Get list of tasks
-
-						const response = await this.helpers.httpRequest({
-							method: 'GET',
-							url: `${baseUrl}/tasks?${queryString}`,
-							headers: {
-								// 调用 API 获取任务列表，支持分页
-								// Call API to get task list with pagination support
-								Authorization:
-									connectionType === 'cloud'
-										? // 顶层错误处理：捕获凭据验证或其他初始化错误
-											// Top-level error handling: Catch credential validation or other initialization errors
-											`Bearer ${credentials.apiKey}`
-										: credentials.token
-											? `Bearer ${credentials.token}`
-											: undefined,
-							},
-							json: true,
-						});
-
-						returnData.push({
-							json: response,
-						});
-					}
-				} catch (error) {
-					if (this.continueOnFail()) {
-						returnData.push({ json: { error: error.message } });
-						continue;
-					}
-					throw error;
 				}
-			}
-		} catch (error) {
-			if (this.continueOnFail()) {
-				return [[{ json: { error: error.message } }]];
-			}
-			throw error;
-		}
 
+				returnData.push(result);
+			} catch (error) {
+				// 错误处理：如果启用了"失败时继续"，则记录错误并继续处理下一项
+				// Error handling: If "continue on fail" is enabled, log the error and continue with next item
+				if (this.continueOnFail()) {
+					returnData.push({ json: { error: error.message } });
+					continue;
+				}
+				throw error;
+			}
+		}
 		return [returnData];
 	}
 }
