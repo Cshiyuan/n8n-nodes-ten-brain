@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-ten-brain",
   "version": "0.1.0",
-  "description": "",
+  "description": "n8n community node for AI-powered browser automation using Browser Use API",
   "license": "MIT",
   "homepage": "",
   "keywords": [
@@ -13,7 +13,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/<...>/n8n-nodes-<...>.git"
+    "url": "https://github.com/Cshiyuan/n8n-nodes-ten-brain.git"
   },
   "scripts": {
     "build": "n8n-node build",
@@ -30,20 +30,18 @@
   ],
   "n8n": {
     "n8nNodesApiVersion": 1,
-    "strict": true,
+    "strict": false,
     "credentials": [
       "dist/credentials/BrowserUseCloudApi.credentials.js",
-      "dist/credentials/BrowserUseLocalBridgeApi.credentials.js",
-      "dist/credentials/GithubIssuesApi.credentials.js",
-      "dist/credentials/GithubIssuesOAuth2Api.credentials.js"
+      "dist/credentials/BrowserUseLocalBridgeApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/BrowserUse/BrowserUse.node.js",
-      "dist/nodes/GithubIssues/GithubIssues.node.js"
+      "dist/nodes/BrowserUse/BrowserUse.node.js"
     ]
   },
   "devDependencies": {
     "@n8n/node-cli": "*",
+    "@types/node": "^24.10.2",
     "eslint": "9.32.0",
     "prettier": "3.6.2",
     "release-it": "^19.0.4",

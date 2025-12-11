@@ -6,7 +6,7 @@
  * Contains connection configuration, validation, request wrapper, and authentication
  */
 
-import type { IExecuteFunctions } from 'n8n-workflow';
+import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 /**
@@ -14,7 +14,7 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
  * Connection configuration interface
  */
 export interface ConnectionConfig {
-	credentials: any;
+	credentials: IDataObject;
 	baseUrl: string;
 	connectionType: string;
 }
@@ -56,8 +56,19 @@ export async function getConnectionConfig(
 		}
 
 		baseUrl = credentials.url as string;
+		try {
+			const parsedUrl = new URL(baseUrl);
+			if (parsedUrl.hostname === 'localhost') {
+				parsedUrl.hostname = '127.0.0.1';
+				baseUrl = parsedUrl.toString();
+			}
+		} catch {
+			// Ignore URL parsing errors; validation will surface later
+		}
+
+		baseUrl = baseUrl.replace(/\/+$/, '');
 		if (!baseUrl.endsWith('/api/v1')) {
-			baseUrl = `${baseUrl}/api/v1`.replace(/\/+/g, '/');
+			baseUrl = `${baseUrl}/api/v1`;
 		}
 	}
 
@@ -71,7 +82,7 @@ export async function getConnectionConfig(
 export async function validateConnection(
 	context: IExecuteFunctions,
 	baseUrl: string,
-	credentials: any,
+	credentials: IDataObject,
 	connectionType: string,
 ): Promise<void> {
 	try {
@@ -97,7 +108,7 @@ export async function validateConnection(
  * Build authorization header
  */
 export function buildAuthorizationHeader(
-	credentials: any,
+	credentials: IDataObject,
 	connectionType: string,
 ): string | undefined {
 	if (connectionType === 'cloud') {
@@ -114,10 +125,10 @@ export async function makeApiRequest(
 	context: IExecuteFunctions,
 	method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 	url: string,
-	credentials: any,
+	credentials: IDataObject,
 	connectionType: string,
-	body?: any,
-): Promise<any> {
+	body?: IDataObject,
+): Promise<IDataObject> {
 	return await context.helpers.httpRequest({
 		method,
 		url,

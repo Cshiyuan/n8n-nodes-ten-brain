@@ -6,7 +6,8 @@
  * Contains concrete implementations of all browser automation operations
  */
 
-import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
+import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 import { makeApiRequest } from './transport';
 
 /**
@@ -15,7 +16,7 @@ import { makeApiRequest } from './transport';
  */
 export interface OperationContext {
 	baseUrl: string;
-	credentials: any;
+	credentials: IDataObject;
 	connectionType: string;
 }
 
@@ -30,6 +31,68 @@ export async function executeRunTask(
 ): Promise<INodeExecutionData> {
 	const instructions = context.getNodeParameter('instructions', itemIndex) as string;
 	const saveBrowserData = context.getNodeParameter('saveBrowserData', itemIndex) as boolean;
+	const useVision = context.getNodeParameter('useVision', itemIndex) as string;
+	const headful = context.getNodeParameter('headful', itemIndex) as boolean;
+	const useCustomChrome = context.getNodeParameter('useCustomChrome', itemIndex) as boolean;
+	const aiProvider = context.getNodeParameter('aiProvider', itemIndex) as string;
+	const outputModelSchemaParam = context.getNodeParameter('outputModelSchema', itemIndex) as string;
+
+	let outputModelSchema: string | undefined;
+
+	const trimmedSchema = outputModelSchemaParam.trim();
+
+	if (trimmedSchema.length > 0) {
+		try {
+			JSON.parse(trimmedSchema);
+		} catch {
+			throw new NodeOperationError(context.getNode(), 'Output Model Schema must be valid JSON', {
+				itemIndex,
+			});
+		}
+		outputModelSchema = trimmedSchema;
+	}
+
+	let aiProviderValue: string | undefined;
+
+	if (aiProvider === 'custom') {
+		const customAiProvider = context.getNodeParameter('customAiProvider', itemIndex) as string;
+		const trimmedProvider = customAiProvider.trim();
+
+		if (trimmedProvider.length === 0) {
+			throw new NodeOperationError(context.getNode(), 'Custom AI Provider must not be empty', {
+				itemIndex,
+			});
+		}
+
+		aiProviderValue = trimmedProvider;
+	} else if (aiProvider !== 'auto') {
+		aiProviderValue = aiProvider;
+	}
+
+	const payload: IDataObject = {
+		task: instructions,
+		save_browser_data: saveBrowserData,
+	};
+
+	if (outputModelSchema !== undefined) {
+		payload.output_model_schema = outputModelSchema;
+	}
+
+	if (aiProviderValue !== undefined) {
+		payload.ai_provider = aiProviderValue;
+	}
+
+	if (useVision !== undefined) {
+		payload.use_vision = useVision;
+	}
+
+	if (headful != undefined) {
+		payload.headful = headful;
+	}
+
+	if (useCustomChrome != undefined) {
+		payload.use_custom_chrome = useCustomChrome;
+	}
 
 	const response = await makeApiRequest(
 		context,
@@ -37,10 +100,7 @@ export async function executeRunTask(
 		`${config.baseUrl}/run-task`,
 		config.credentials,
 		config.connectionType,
-		{
-			task: instructions,
-			save_browser_data: saveBrowserData,
-		},
+		payload,
 	);
 
 	return { json: response };

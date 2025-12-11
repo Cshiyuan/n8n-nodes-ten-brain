@@ -177,6 +177,141 @@ export class SYBrowserUse implements INodeType {
 				required: true,
 			},
 
+			// 新增 output_model_schema 参数（用于 Run Task 操作）
+			// New output_model_schema parameter (for Run Task operation)
+			{
+				displayName: 'Output Model Schema',
+				name: 'outputModelSchema',
+				type: 'string',
+				typeOptions: {
+					rows: 5,
+				},
+				default: '{}',
+				placeholder: '{\n  "type": "object",\n  "properties": {\n    "result": {\n      "type": "string"\n    }\n  }\n}',
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+					},
+				},
+				description: 'JSON Schema for the expected output model',
+			},
+
+			// 选择 AI 提供商（用于 Run Task 操作）
+			// Select AI provider (for Run Task operation)
+			{
+				displayName: 'AI Provider',
+				name: 'aiProvider',
+				type: 'options',
+				options: [
+					{
+						name: 'Anthropic',
+						value: 'anthropic',
+					},
+					{
+						name: 'Browser Use Default',
+						value: 'browser_use',
+					},
+					{
+						name: 'Custom',
+						value: 'custom',
+					},
+					{
+						name: 'Google (Gemini)',
+						value: 'google',
+					},
+					{
+						name: 'Mistral',
+						value: 'mistral',
+					},
+					{
+						name: 'OpenAI',
+						value: 'openai',
+					},
+					{
+						name: 'OpenRouter',
+						value: 'openrouter',
+					},
+					{
+						name: 'Use Default (API Decides)',
+						value: 'auto',
+					},
+				],
+				default: 'auto',
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+					},
+				},
+				description: 'Choose which AI provider should execute this task',
+			},
+
+			// 自定义 AI 提供商标识（用于选择 Custom 时）
+			// Custom AI provider identifier (shown when Custom is selected)
+			{
+				displayName: 'Custom AI Provider',
+				name: 'customAiProvider',
+				type: 'string',
+				default: '',
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+						aiProvider: ['custom'],
+					},
+				},
+				required: true,
+				description: 'Enter the provider key expected by the Browser Use API when using a custom provider',
+			},
+
+			// 启用视觉模型选项（用于 Run Task 操作）
+			// Enable vision model option (for Run Task operation)
+			{
+				displayName: 'Use Vision',
+				name: 'useVision',
+				type: 'options',
+				options: [
+					{ name: 'Auto (API Decides)', value: 'auto' },
+					{ name: 'Enable', value: 'true' },
+					{ name: 'Disable', value: 'false' },
+				],
+				default: 'auto',
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+					},
+				},
+				description: 'Whether to enable vision model support during task execution (auto/true/false)',
+			},
+
+			// 启用有头模式（用于 Run Task 操作）
+			// Enable headful mode (for Run Task operation)
+			{
+				displayName: 'Headful Mode',
+				name: 'headful',
+				type: 'boolean',
+				default: false,
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+					},
+				},
+				description: 'Whether to run the browser in headful mode instead of headless',
+			},
+
+			// 启用自定义 Chrome（用于 Run Task 操作）
+			// Enable custom Chrome usage (for Run Task operation)
+			{
+				displayName: 'Use Custom Chrome',
+				name: 'useCustomChrome',
+				type: 'boolean',
+				default: false,
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+					},
+				},
+				description: 'Whether to use a custom Chrome installation configured on the server',
+			},
+
 			// 保存浏览器数据选项（用于 Run Task 操作）
 			// Save browser data option (for Run Task operation)
 			{
