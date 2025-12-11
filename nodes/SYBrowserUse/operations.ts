@@ -37,6 +37,10 @@ export async function executeRunTask(
 	const aiProvider = context.getNodeParameter('aiProvider', itemIndex) as string;
 	const outputModelSchemaParam = context.getNodeParameter('outputModelSchema', itemIndex) as string;
 
+	// 获取 webhook 相关参数
+	// Get webhook related parameters
+	const useWebhookCallback = context.getNodeParameter('useWebhookCallback', itemIndex, false) as boolean;
+
 	let outputModelSchema: string | undefined;
 
 	const trimmedSchema = outputModelSchemaParam.trim();
@@ -94,6 +98,46 @@ export async function executeRunTask(
 		payload.use_custom_chrome = useCustomChrome;
 	}
 
+	// 如果启用 webhook 回调，添加 webhook_url
+	// If webhook callback is enabled, add webhook_url
+	if (useWebhookCallback) {
+		try {
+			// 获取 resumeUrl (从 Wait 节点生成)
+			// Get resumeUrl (generated from Wait node)
+			const resumeUrl = context.getNodeParameter('resumeUrl', itemIndex) as string;
+
+			if (resumeUrl && resumeUrl.trim() !== '') {
+				// 解析并验证 resumeUrl
+				// Parse and validate resumeUrl
+				const cleanedUrl = resumeUrl.trim();
+
+				// 基本URL验证
+				// Basic URL validation
+				if (!cleanedUrl.startsWith('http://') && !cleanedUrl.startsWith('https://')) {
+					throw new NodeOperationError(
+						context.getNode(),
+						'Resume URL must start with http:// or https://',
+						{ itemIndex }
+					);
+				}
+
+				payload.webhook_url = cleanedUrl;
+
+				// 可选: 添加 webhook 事件类型
+				// Optional: add webhook event types
+				payload.webhook_events = ['task.completed', 'task.failed'];
+
+				context.logger.info(`Webhook callback enabled for task. Resume URL: ${cleanedUrl}`);
+			} else {
+				context.logger.warn('Use Webhook Callback is enabled but Resume URL is empty. Webhook will not be configured.');
+			}
+		} catch (error) {
+			// 如果获取 resumeUrl 失败，记录警告但继续执行
+			// If getting resumeUrl fails, log warning but continue execution
+			context.logger.warn(`Failed to configure webhook callback: ${error.message}`);
+		}
+	}
+
 	const response = await makeApiRequest(
 		context,
 		'POST',
@@ -103,7 +147,18 @@ export async function executeRunTask(
 		payload,
 	);
 
-	return { json: response };
+	// 返回结果，包含 webhook 配置元数据
+	// Return result with webhook configuration metadata
+	return {
+		json: {
+			...response,
+			// 添加元数据
+			// Add metadata
+			_webhook_configured: useWebhookCallback && !!payload.webhook_url,
+			_webhook_url: payload.webhook_url,
+		},
+		pairedItem: { item: itemIndex },
+	};
 }
 
 /**

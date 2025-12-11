@@ -328,6 +328,55 @@ export class SYBrowserUse implements INodeType {
 					'Whether to save browser cookies and other data. Cookies are safely encrypted before storing in the database.',
 			},
 
+			// Webhook 回调开关（用于 Run Task 操作）
+			// Webhook callback switch (for Run Task operation)
+			{
+				displayName: 'Use Webhook Callback',
+				name: 'useWebhookCallback',
+				type: 'boolean',
+				default: false,
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+					},
+				},
+				description: 'Whether to enable webhook callback to automatically resume workflow when task completes',
+				hint: 'Requires a Wait node (On Webhook Call) after this node',
+			},
+
+			// Webhook 回调说明
+			// Webhook callback notice
+			{
+				displayName: 'Webhook Setup Notice',
+				name: 'webhookNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+						useWebhookCallback: [true],
+					},
+				},
+				description: '✅ Webhook callback enabled. Add a Wait node (mode: On Webhook Call) after this node to pause workflow until task completes.',
+			},
+
+			// Resume URL（从 Wait 节点获取）
+			// Resume URL (from Wait node)
+			{
+				displayName: 'Resume URL',
+				name: 'resumeUrl',
+				type: 'string',
+				default: '={{$execution.resumeUrl}}',
+				displayOptions: {
+					show: {
+						operation: ['runTask'],
+						useWebhookCallback: [true],
+					},
+				},
+				description: 'The webhook URL that Browser Use will call when task completes',
+				hint: 'Automatically populated from Wait node. You can customize this if needed.',
+			},
+
 			// 任务 ID 参数（用于需要指定任务的操作）
 			// Task ID parameter (for operations that require specifying a task)
 			{
